@@ -1,0 +1,116 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Inkognito • Lime Lizard Games</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff9e4;background:radial-gradient(#ffffff11 1px,transparent 1.5px) 0 0/16px 16px,#142f31;font:17px/1.45 system-ui;text-align:center}main{max-width:800px;margin:auto;padding:18px}header,footer{display:flex;justify-content:space-between;align-items:center;gap:8px;font:bold 12px monospace;letter-spacing:1px;color:#bde8ce}header{padding-bottom:14px;border-bottom:1px solid #ffffff30}footer{justify-content:center;flex-wrap:wrap;margin-top:22px}h1{font:1000 italic clamp(43px,11vw,86px)/1 system-ui;letter-spacing:-.065em;margin:0;text-shadow:3px 5px #09191d;transform:rotate(-3deg)}b,h2{color:#ffcd55}h2{margin:16px 0 6px;font-size:28px}p{margin:10px auto 18px;max-width:470px}button,input{font:bold 16px system-ui;border:2px solid #09191d;color:#132a2d;border-radius:12px;padding:12px;background:#ffce56;box-shadow:0 4px #09191d;cursor:pointer;min-width:0}button:active{transform:translateY(3px);box-shadow:none}button:hover{filter:brightness(1.09)}input{background:#fff9e4;cursor:text;width:100%}.alt,summary{background:#a0ecc7}.plain,summary{background:transparent;color:#fff9e4;cursor:pointer;box-shadow:none;border:0;text-decoration:underline;font-size:14px}.row{display:flex;gap:9px;justify-content:center;margin:12px auto;max-width:350px}.row>*{flex:1}section{max-width:350px;margin:auto}canvas,img{display:block;width:100%;border-radius:9%;box-shadow:0 6px #09191d}canvas{max-width:min(230px,32vh);margin:14px auto;touch-action:none;cursor:crosshair}.fan{display:flex;justify-content:center;margin:32px auto 23px}.fan img{width:98px;margin:0 -9px;transform:rotate(-16deg)}.fan img:nth-child(2){transform:translateY(-10px);z-index:1}.fan img:last-child{transform:rotate(16deg)}.grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:22px auto}.card{width:min(27%,156px);padding:0;color:white;background:none;border:none;box-shadow:none;font-weight:bold;overflow-wrap:anywhere}.card img{margin-bottom:10px}.card:enabled:hover img,.selected img{outline:4px solid #ffce56}.active{background:#ff8875}details{margin:20px auto;max-width:460px}small{color:#bbd6cc}#clock{font-size:18px}button:disabled{cursor:default;filter:none}label{display:block;text-align:left;font:bold 12px monospace;letter-spacing:2px;margin:10px 0}#msg{color:#ffac96}span{padding:6px 10px;border-radius:8px;background:#081d20}
+</style>
+<main><header>◆ LIME LIZARD GAMES <div id=clock></div><button class=plain onclick="location.href=location.pathname">Home</button></header><div id=app></div><div id=msg role=status></div><footer id=scores></footer>
+<details><summary>How to play</summary><p>One player gets a wrong digit. Paint it into the target before time runs out. Genuine players can rough up their numbers to throw friends off. All cards lock automatically.</p><p>Everyone except the forger picks one suspect. Two extra house cards hide among yours. Earn 2 points for spotting the fake, or 1 for each mistaken vote on your genuine card. The forger gets 1 per missed vote. Highest score after five rounds wins.</p></details></main>
+<script>
+const $=id=>document.getElementById(id), show=h=>$('app').innerHTML=h, pick=n=>Math.floor(Math.random()*n), ink='#172832',paper='#fff8df'
+function face(n){
+ let c=document.createElement('canvas');c.width=240;c.height=320
+ let g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,240,320);g.strokeStyle=ink;g.lineWidth=3;g.beginPath();g.roundRect(11,11,218,298,14);g.stroke()
+ g.fillStyle='#ed694e';g.font='bold 28px sans-serif';g.fillText('✦',22,48);g.fillText('✦',193,295)
+ g.fillStyle=ink;g.textAlign='center';g.font='bold 205px Arial';g.fillText(n,120+pick(7)-3,231+pick(7)-3);return c
+}
+const img=c=>c.toDataURL(),entry=location.hash.slice(1).toUpperCase(),valid=s=>/^[A-Z0-9]{6}$/.test(s)
+let peer,link,host=false,solo=false,room,players=[],round=0,phase,deadline,timer,target,fake,deck,me,view,locked=false
+show('<div class=fan>'+[6,'?',6].map(n=>'<img alt="" src="'+img(face(n))+'">').join('')+'</div><h1>INK<b>OGNITO</b></h1><p>One fake. A table full of suspects.</p><section><label for=nick>PLAYER NAME</label><input id=nick maxlength=14 placeholder="Your alias"><div class=row><button onclick="connect(true)">Create room</button></div><div class=row><input id=code aria-label="Room code" maxlength=6 placeholder="Room code"><button class=alt onclick="connect(false)">Join room</button></div><button class=plain onclick="practice()">Solo practice</button><br><small>2–8 players · 5 rounds</small></section>')
+if(valid(entry))$('code').value=entry
+const clean=s=>String(s||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'Guest'
+function player(name,c){return {name:clean(name),c,score:0}}
+function practice(){solo=host=true;players=[player($('nick').value),player('Pip'),player('Dot'),player('Ace')];start()}
+function fail(s){clearTimeout(timer);phase='end';show('<h2>'+s+'</h2><button onclick="location.reload()">Try again</button>')}
+function connect(h){
+ room=h?Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):$('code').value.trim().toUpperCase()
+ if(!valid(room))return $('msg').textContent='Enter a six-character room code.'
+ host=h;let name=clean($('nick').value);show('<h2>Connecting…</h2>')
+ timer=setTimeout(()=>fail('Connection timed out. Check the code or network.'),18000)
+ let script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';script.onerror=()=>fail('Online service unavailable')
+ script.onload=()=>{
+ let id='llg-ink-v1-'+room;peer=h?new Peer(id):new Peer()
+ peer.on('error',e=>{if(!phase)fail('Could not connect. Check the room code.');else $('msg').textContent='Network error. Check connection.'})
+ peer.on('open',()=>{
+ if(h){clearTimeout(timer);players=[player(name)];lobby()}
+ else{link=peer.connect(id,{reliable:true});link.on('open',()=>link.send({name}));link.on('data',m=>{clearTimeout(timer);receive(m)});link.on('close',()=>fail('Room closed or unavailable'))}
+ })
+ if(h)peer.on('connection',c=>{
+ let p
+ c.on('data',m=>{
+ if(!p){if(phase!=='lobby'||players.length>=8)return c.close()
+ p=player(m?.name,c);if(players.some(a=>a.name===p.name))p.name+=' '+(players.length+1)
+ players.push(p);lobby()}else action(p,m)})
+ c.on('close',()=>{if(!p)return;if(phase==='lobby'){players=players.filter(a=>a!==p);lobby()}else if(phase!=='end'){broadcast(()=>({type:'stop'}));fail('A player left. Create a fresh room.')}})
+ })
+ };document.head.append(script)
+}
+function broadcast(build){players.forEach((p,i)=>{let m={...build(p,i),i,round,list:players.map(a=>[a.name,a.score])};if(!i)receive(m);else if(p.c?.open)p.c.send(m)})}
+function lobby(){phase='lobby';broadcast(()=>({type:phase}))}
+function start(){if(!host||players.length<2)return;round=0;players.forEach(p=>p.score=0);deal()}
+function later(fn,s){clearTimeout(timer);timer=setTimeout(fn,s*1000)}
+function deal(){
+ phase='draw';round++;target=1+pick(9);fake=solo?(round%2?0:1+pick(3)):pick(players.length)
+ players.forEach((p,i)=>{p.vote=null;p.done=false;p.n=i===fake?(target+1+pick(9))%10:target;p.pic=img(face(p.n))})
+ broadcast((p,i)=>({type:phase,n:p.n,target,seconds:35}))
+ later(voting,35)
+}
+function bot(forged){
+ let c=face(target),g=c.getContext('2d');g.fillStyle=ink;g.beginPath();g.arc(70+pick(100),118+pick(85),2+pick(5),0,7);g.fill()
+ if(forged){g.fillStyle=paper;g.fillRect(43,154,158,6);g.fillStyle=ink;g.fillRect(153,150,12,16)}
+ return img(c)
+}
+function voting(){
+ phase='vote';deck=players.map((p,i)=>({owner:i,pic:solo&&i?bot(i===fake):p.pic}))
+ deck.push({owner:-1,pic:bot(false)},{owner:-1,pic:bot(false)})
+ for(let i=deck.length-1;i;i--){let j=pick(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
+ if(solo)players.forEach((p,i)=>{if(i&&i!==fake){let options=deck.filter(d=>d.owner!==i);p.vote=deck.indexOf(Math.random()<.45?deck.find(d=>d.owner===fake):options[pick(options.length)])}})
+ broadcast((p,i)=>({type:phase,pics:deck.map(d=>d.pic),own:deck.findIndex(d=>d.owner===i),watch:i===fake,target,seconds:solo&&fake===0?4:22}))
+ later(reveal,solo&&fake===0?4:22)
+}
+function reveal(){
+ phase='result';let counts=deck.map(()=>0)
+ players.forEach((p,i)=>{if(i===fake)return;let o=deck[p.vote]?.owner;if(o===fake)p.score+=2;else{players[fake].score++;if(o>=0)players[o].score++}if(p.vote!==null)counts[p.vote]++})
+ broadcast(()=>({type:phase,counts,fake,original:players[fake].n,target,owners:deck.map(d=>d.owner),pics:deck.map(d=>d.pic)}))
+}
+function action(p,m){
+ if(m?.round!==round)return
+ if(phase==='draw'&&!p.done&&typeof m.pic==='string'&&m.pic.length<110000&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(m.pic)){
+ p.pic=m.pic;p.done=m.done===true;if(players.every((a,i)=>a.done||solo&&i))voting()
+ }else if(phase==='vote'&&players[fake]!==p&&p.vote===null&&Number.isInteger(m.vote)&&deck[m.vote]&&deck[m.vote].owner!==players.indexOf(p)){
+ p.vote=m.vote;if(players.every((a,i)=>i===fake||a.vote!==null))reveal()
+ }
+}
+function send(m){m.round=view.round;if(host)action(players[0],m);else link.send(m)}
+function receive(m){
+ view=m;me=m.i;locked=false;deadline=m.seconds?Date.now()+m.seconds*1000:0;$('clock').textContent=''
+ if(!host)phase=m.type
+ $('scores').innerHTML=m.list.map(([n,s],i)=>'<span>'+n+(i===me?' (you)':'')+' · '+s+'</span>').join('')
+ if(m.type==='stop')return fail('A player left the match')
+ if(m.type==='lobby')return show('<h2>Room '+room+'</h2><button onclick="invite(this)">Copy invite link</button><p>Keep the host tab open. Friends can join with the code or link.</p>'+(host&&m.list.length>1?'<button class=alt onclick="start()">Start match</button>':'Waiting for '+(host?'friends':'the host')+'…'))
+ let top='<p>ROUND '+m.round+' / 5 &nbsp; · &nbsp; TARGET <b>'+m.target+'</b></p>'
+ if(m.type==='draw')return draw(m,top)
+ let result=m.type==='result',best=Math.max(...m.list.map(a=>a[1]))
+ let title=result?m.list[m.fake][0]+' started with '+m.original:m.watch?'You’re the forger. Stay cool.':'Tap the fake to vote'
+ show(top+'<h2>'+title+'</h2><div class=grid>'+m.pics.map((src,j)=>{
+ let o=m.owners?.[j];return '<button class="card '+(result&&o===m.fake?'selected':'')+'" '+(result||m.watch||j===m.own?'disabled':'onclick="choose('+j+',this)"')+'><img alt="Card '+(j+1)+'" src="'+src+'">'+(result?(m.list[o]?.[0]||'House')+' · '+m.counts[j]+(o===m.fake?' ★':''):j===m.own?'Yours':String.fromCharCode(65+j))+'</button>'}).join('')+'</div><p id=note></p>'+(result?'<p>★ Fake card · Numbers under cards show votes</p>'+(m.round===5?'<h2>Winner · '+m.list.filter(a=>a[1]===best).map(a=>a[0]).join(' & ')+'</h2>':'')+(host?(m.round===5?'<button onclick="start()">Rematch</button>':'<button onclick="deal()">Next round</button>'):'Waiting for host…'):''))
+}
+function choose(j,b){if(locked)return;locked=true;b.classList.add('selected');$('note').textContent='Vote locked';send({vote:j})}
+async function invite(b){let url=location.href.split('#')[0]+'#'+room;try{await navigator.clipboard.writeText(url);b.textContent='Copied!'}catch{prompt('Invite link',url)}}
+setInterval(()=>{if(deadline)$('clock').textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000))+'s'},200)
+function draw(m,top){
+ show(top+'<h2>'+(m.n===m.target?'Genuine · Add decoy marks':'Forger · Make it a '+m.target)+'</h2><div id=pad></div><div class=row><button id=pen class=active>Ink</button><button id=rub>Erase</button><button id=undo>Undo</button></div><input aria-label="Brush size" style="max-width:240px" type=range min=3 max=52 value=23 id=size><div class=row><button class=alt id=lock>Lock card</button></div>')
+ let c=face(m.n),g=c.getContext('2d'),history=[],down=false,color=ink
+ $('pad').append(c)
+ function tool(v){color=v;$('pen').className=v===ink?'active':'';$('rub').className=v===paper?'active':''}
+ $('pen').onclick=()=>tool(ink);$('rub').onclick=()=>tool(paper)
+ function sync(done=false){if(view===m)send({pic:img(c),done})}
+ $('undo').onclick=()=>{if(!locked&&history.length){g.putImageData(history.pop(),0,0);sync()}}
+ $('lock').onclick=e=>{if(locked)return;locked=true;e.target.textContent='Locked · Waiting…';sync(true)}
+ g.lineCap='round';g.lineJoin='round';g.beginPath();g.rect(17,50,206,220);g.clip()
+ function mark(e,first){let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*240/r.width,y=(e.clientY-r.top)*320/r.height
+ if(first){g.beginPath();g.moveTo(x,y);g.strokeStyle=color;g.lineWidth=+$('size').value}g.lineTo(x+.01,y);g.stroke()}
+ c.onpointerdown=e=>{if(locked||down)return;c.setPointerCapture(e.pointerId);down=true;history.push(g.getImageData(0,0,240,320));if(history.length>24)history.shift();mark(e,true)}
+ c.onpointermove=e=>{if(down&&!locked)mark(e,false)}
+ c.onlostpointercapture=()=>{down=false;if(!locked)sync()}
+ sync()
+}
+</script></html>
