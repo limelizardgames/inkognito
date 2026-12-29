@@ -9,70 +9,176 @@
 select{width:100%;font:bold 16px system-ui;background:#a0ecc7;color:#132a2d;padding:11px;border:2px solid #09191d;border-radius:12px}
 #modeLabel{margin-top:17px}
 @media(max-height:760px){.fan img{width:72px}.fan{margin:22px auto 16px}.pair{max-width:min(100%,62vh)}h2{font-size:21px;margin:8px 0}}
+body{margin-bottom:24px}
+header{position:sticky;top:0;background:#142f31;z-index:3;padding:4px 0}
+main{padding-top:6px}
+#clock{color:#ffcd55}
+#clock.urgent{color:#ff9980}
+h2{overflow-wrap:anywhere;line-height:1.13}
+.hint{font-size:15px;color:#ceeddf;margin:7px auto 10px}
+.round{font:bold 13px monospace;letter-spacing:1px;margin:15px auto 6px}
+#layers{position:relative}
+#overlay{position:absolute;inset:0;margin:0;pointer-events:none;opacity:.32;box-shadow:none;mix-blend-mode:multiply}
+#layers canvas{display:block}
+.tools,.settings{align-items:center;max-width:410px;gap:6px}
+.tools button,.settings button{padding:10px 4px;font-size:15px}
+.settings button{flex:0 0 105px}
+.settings output{flex:0 0 30px;font:bold 15px monospace}
+#size{box-shadow:none;padding:0;accent-color:#ffce56;height:34px}
+button:disabled:not(.card){opacity:.62;box-shadow:none}
+.grid{gap:12px;align-items:start;max-width:690px;margin:18px auto 10px}
+.grid .card{font-size:14px;width:min(29%,136px)}
+.grid.four .card{width:min(42%,145px)}
+.card small{display:block;font-weight:600;font-size:12px}
+.card img{margin-bottom:8px}
+.card.selected strong,.selected small{color:#ffce56}
+.mine{opacity:.64}
+.ballot{position:sticky;bottom:0;padding:10px 0;background:#142f31;border-top:1px solid #ffffff26}
+.ballot button{width:min(100%,320px)}
+.ballot small{display:block;font-size:12px;margin-top:9px}
+.compare{display:flex;align-items:center;gap:12px;justify-content:center;margin:16px auto 20px;color:#a0ecc7;font:bold 12px monospace}
+.compare div{width:min(23%,90px)}
+.compare img{margin:6px 0}
+@media(min-width:640px){.grid:not(.four):has(.card:nth-child(7)) .card{width:18%}}
+@media(max-width:420px){main{padding-inline:12px}header{font-size:11px}.grid{gap:11px}.card small{font-size:11px}h2{font-size:22px}.pair{gap:8px}}
 </style>
 <main><header>◆ LIME LIZARD GAMES <div id=clock></div><button class=plain onclick="location.href=location.pathname">Home</button></header><div id=app></div><div id=msg role=status></div><footer id=scores></footer>
-<details><summary>How to play</summary><p>The host chooses Numbers or Doodles. One player gets a different number or drawing. Match the reference on the left by painting on the right. In Doodles, look for small differences in the eyes, mouth or other details. Genuine players can rough up their numbers to throw friends off. All cards lock automatically.</p><p>Everyone except the forger picks one suspect. Two extra house cards hide among yours. Earn 2 points for spotting the fake, or 1 for each mistaken vote on your genuine card. The forger gets 1 per missed vote. Highest score after five rounds wins.</p></details></main>
+<details><summary>How to play</summary>
+<p><b>Draw · 40 seconds</b><br>One forger starts with a different card. Everyone else has a gap to repair. Trace the pale blue guide for a little help steadying your strokes. Switch it off for freehand drawing. Only your ink goes to the table.</p>
+<p><b>Vote · 25 seconds</b><br>Spot the forgery among the repairs and house cards. Tap to change your pick, then lock it. At the buzzer your latest pick counts.</p>
+<p><b>3–8 players and practice</b><br>Earn 2 points for finding the fake and 1 if your repair draws any votes. The forger earns up to 3 points based on the fraction fooled, rounded to the nearest point, plus 1 for predicting a decoy that gets a vote.</p>
+<p><b>Two-player duel</b><br>Both hunt for the other player’s card among two house cards. Score 2 for finding them and 1 for staying hidden. Most points after five rounds wins.</p></details></main>
 <script>
 const $=id=>document.getElementById(id), show=h=>$('app').innerHTML=h, pick=n=>Math.floor(Math.random()*n), ink='#172832',paper='#fff8df'
-let mode='numbers',last=-1
+let mode='numbers'
+// Every pair shares most of its strokes. Guests see only their own starting card.
 const art=['Smile','Frown','Wink','Sleepy','Surprise','Grin','Cat','Bear','Apple','Cherry','Sunny','Cloudy']
 const titleOf=n=>mode==='doodles'?art[n]:String(n)
 const modeName=()=>mode==='doodles'?'Doodles':'Numbers'
-function doodle(g,n){
- g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.strokeStyle=g.fillStyle=ink
- function line(x,y,...points){g.beginPath();g.moveTo(x,y);for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);g.stroke()}
- function arc(x,y,a,b,c,d){g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(a,b,c,d);g.stroke()}
- function oval(x,y,w,h,fill=false){g.beginPath();g.ellipse(x,y,w,h,-.055,0,2*Math.PI);fill?g.fill():g.stroke()}
- const dot=(x,y)=>oval(x,y,6,10,true)
- if(n<8){
-  oval(120,165,72,70)
-  if(n===6){line(54,132,52,78,94,99);line(146,99,186,77,185,132)}
-  if(n===7){arc(54,130,27,61,92,99);arc(148,101,212,59,186,134)}
-  if(n===3)arc(75,143,88,159,101,142);else dot(88,143)
-  if(n===2||n===3)arc(138,143,150,158,164,141);else dot(151,141)
-  if(n===1)arc(92,201,118,163,149,199)
-  else if(n===4)oval(120,190,14,18)
-  else if(n>=6){
-   oval(120,173,10,6,true);arc(120,180,111,204,94,189);arc(120,180,132,204,147,188)
-   if(n===6){line(68,176,33,171);line(70,190,35,195);line(172,176,207,169);line(171,189,207,194)}
-  }else{arc(87,181,118,223,154,179);if(n===5)line(87,181,154,179)}
- }else if(n<10){
-  oval(119,179,60,57);arc(119,126,115,96,136,78)
-  if(n===8){arc(120,112,83,112,79,79);arc(79,79,116,77,120,112)}
-  else arc(135,79,154,67,165,83)
-  arc(80,169,82,151,96,148)
- }else{
-  oval(120,151,43,42)
-  for(let i=0;i<8;i++){if(n===11&&i<4)continue
-   let a=i*Math.PI/4;line(120+56*Math.cos(a),151+56*Math.sin(a),120+74*Math.cos(a),151+74*Math.sin(a))}
-  if(n===11){g.beginPath();g.moveTo(63,221);for(let p of [[20,190,70,179],[87,126,133,168],[172,141,181,186],[220,194,185,221],[120,224,63,221]])g.quadraticCurveTo(...p);g.fillStyle=paper;g.fill();g.stroke()}
- }
+const width=()=>mode==='doodles'?9:17
+const loop='M120 80 C46 80 49 240 120 240 C191 240 194 80 120 80'
+const numerals=[
+ [loop,'M87 212 Q118 170 153 108'],
+ ['M98 112 L148 82','M148 82 Q125 159 104 237','M57 237 Q110 234 156 237'],
+ ['M68 115 C80 65 175 66 166 119 Q163 139 126 157','M126 157 Q84 192 65 235 Q115 232 175 235'],
+ ['M68 115 C80 65 175 66 166 119 Q163 139 126 157','M110 161 C206 145 179 263 87 233 Q70 227 63 209'],
+ ['M153 105 Q149 158 143 239','M182 168 Q115 166 60 168 L98 82'],
+ ['M166 84 Q121 81 83 85 L73 157','M73 157 C144 122 195 174 155 221 Q115 260 67 219'],
+ ['M163 94 Q96 47 73 157','M73 157 C144 122 195 174 155 221 Q115 260 67 219','M67 219 Q59 196 73 157'],
+ ['M50 85 Q102 78 148 82','M148 82 Q125 159 104 237','M95 155 L153 155'],
+ ['M120 155 C61 142 66 78 120 80 C174 80 179 141 120 155','M120 155 C54 167 53 240 120 240 C187 240 186 167 120 155'],
+ ['M153 105 Q149 158 143 239','M153 111 C134 53 52 83 63 138 C70 177 136 180 152 135']
+]
+const twins=[8,7,3,2,9,6,5,1,0,4]
+function oval(x,y,w,h){
+ return 'M'+(x-w)+' '+y+' a'+w+' '+h+' 0 1 0 '+(w*2)+' 0 a'+w+' '+h+' 0 1 0 '+(-w*2)+' 0'
 }
-function face(n,reference=false){
+const head=oval(120,163,73,71),left='M89 135 l-1 13',right='M151 135 l-1 13',
+ smile='M86 181 Q119 219 154 179',shut='M137 141 Q151 158 165 139',
+ muzzle=['M112 171 L128 171 L120 180 Z','M93 189 Q108 208 120 180 Q133 207 147 188'],
+ fruit=[oval(119,179,60,57),'M119 123 Q115 96 136 78','M80 169 Q82 151 96 148'],
+ rays=['M120 93 L120 74','M160 110 L174 96','M179 151 L199 150','M78 111 L63 96','M60 151 L41 150']
+const drawings=[
+ [head,left,right,smile],
+ [head,left,right,'M86 199 Q119 161 154 199'],
+ [head,left,shut,smile],
+ [head,'M75 141 Q88 158 102 139',shut,smile],
+ [head,left,right,oval(120,190,14,18)],
+ [head,left,right,smile,'M86 181 L154 179'],
+ [head,left,right,...muzzle,'M54 132 L52 78 L94 99','M146 99 L186 77 L185 132'],
+ [head,left,right,...muzzle,'M54 132 Q23 54 94 99','M146 99 Q216 54 185 132'],
+ [...fruit,'M120 112 Q83 112 79 79 Q116 77 120 112'],
+ [...fruit,'M135 79 Q154 67 165 83'],
+ [...rays,'M80 166 C59 88 181 88 160 166','M80 166 Q120 228 160 166','M81 191 L64 208','M120 208 L120 229','M159 191 L175 208'],
+ [...rays,'M80 166 C59 88 181 88 160 166','M62 220 Q25 190 70 179 Q87 137 131 172 Q173 143 181 186 Q220 194 185 221 Q120 225 62 220']
+]
+const shapes=n=>mode==='doodles'?drawings[n]:numerals[n]
+const twin=n=>mode==='doodles'?n^1:twins[n]
+const paths=new Map()
+function points(d){
+ if(!paths.has(d)){
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path')
+  p.setAttribute('d',d)
+  const length=p.getTotalLength(),count=Math.ceil(length/4)
+  paths.set(d,Array.from({length:count+1},(_,i)=>{
+   const {x,y}=p.getPointAtLength(length*i/count)
+   return [x,y]
+  }))
+ }
+ return paths.get(d)
+}
+function sheet(clear=false){
  let c=document.createElement('canvas');c.width=240;c.height=320
- let g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,240,320);g.strokeStyle=ink;g.lineWidth=3;g.beginPath();g.roundRect(11,11,218,298,14);g.stroke()
- g.fillStyle='#ed694e';g.font='bold 28px sans-serif';g.fillText('✦',22,48);g.fillText('✦',193,295)
- if(!reference&&typeof n==='number'){g.translate(120+pick(7)-3,160+pick(7)-3);g.rotate((Math.random()-.5)*.08);g.translate(-120,-160)}
- if(mode==='doodles'&&typeof n==='number'){doodle(g,n);return c}
- g.fillStyle=ink;g.textAlign='center';g.font='bold 205px Arial';g.fillText(n,120,231);return c
+ if(clear)return c
+ let g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,240,320)
+ g.strokeStyle=ink;g.lineWidth=3;g.beginPath();g.roundRect(11,11,218,298,14);g.stroke()
+ g.fillStyle='#ed694e'
+ for(let [x,y] of [[34,36],[206,284]]){
+  g.beginPath();g.moveTo(x,y-12)
+  g.quadraticCurveTo(x+1,y-2,x+11,y);g.quadraticCurveTo(x+1,y+2,x,y+12)
+  g.quadraticCurveTo(x-1,y+2,x-11,y);g.quadraticCurveTo(x-1,y-2,x,y-12);g.fill()
+ }
+ return c
+}
+function stroke(g,pts,w,color=ink){
+ if(!pts.length)return
+ g.strokeStyle=color;g.lineCap='round';g.lineJoin='round';g.lineWidth=w
+ g.beginPath();g.moveTo(...pts[0])
+ for(let i=1;i<pts.length-1;i++){
+  let [x,y]=pts[i],[u,v]=pts[i+1]
+  g.quadraticCurveTo(x,y,(x+u)/2,(y+v)/2)
+ }
+ let [x,y]=pts[pts.length-1];g.lineTo(x+.01,y);g.stroke()
+}
+const jitter=r=>(Math.random()*2-1)*r
+function vary(pts,r){
+ const x=jitter(r*.55),y=jitter(r*.55),phase=jitter(4),freq=.12+jitter(.05)
+ return pts.map(([a,b],i)=>[a+x+r*Math.sin(phase+i*freq),b+y+r*Math.cos(phase+i*freq*.8)])
+}
+// Leave a repairable gap on a real card. Its location is independent of the paired symbol.
+function gap(n){
+ const lines=shapes(n).map(points)
+ const pool=lines.flatMap((p,i)=>Array(Math.ceil(p.length/23)).fill(i))
+ const i=pool[pick(pool.length)],length=lines[i].length
+ const amount=Math.min(length,mode==='numbers'?19+pick(8):10+pick(7))
+ const start=pick(length-amount+1)
+ return {i,start,end:start+amount}
+}
+function face(n,reference=false,hole=null){
+ const c=sheet(),g=c.getContext('2d')
+ if(n==='?'){g.fillStyle=ink;g.textAlign='center';g.font='bold 178px serif';g.fillText('?',120,222);return c}
+ shapes(n).forEach((d,i)=>{
+  const pts=reference?points(d):vary(points(d),1.4+Math.random()*1.6)
+  const w=width()+(reference?0:jitter(1))
+  if(hole?.i===i){
+   stroke(g,pts.slice(0,hole.start),w)
+   stroke(g,pts.slice(hole.end),w)
+  }else stroke(g,pts,w)
+ })
+ return c
+}
+function guide(n){
+ const c=sheet(true),g=c.getContext('2d')
+ for(let d of shapes(n))stroke(g,points(d),width(),'#27a6b8')
+ return c
 }
 const img=c=>c.toDataURL(),entry=location.hash.slice(1).toUpperCase(),valid=s=>/^[A-Z0-9]{6}$/.test(s)
 let peer,link,host=false,solo=false,room,players=[],round=0,phase,deadline,timer,target,fake,deck,me,view,locked=false
-show('<div class=fan>'+[6,'?',6].map(n=>'<img alt="" src="'+img(face(n))+'">').join('')+'</div><h1>INK<b>OGNITO</b></h1><p>One fake. A table full of suspects.</p><section><label for=nick>PLAYER NAME</label><input id=nick maxlength=14 placeholder="Your alias"><label id=modeLabel for=mode>HOST OR PRACTICE MODE</label><select id=mode><option value=numbers>Numbers</option><option value=doodles>Doodles · Easy edits</option></select><div class=row><button onclick="connect(true)">Create room</button></div><div class=row><input id=code aria-label="Room code" maxlength=6 placeholder="Room code"><button class=alt onclick="connect(false)">Join room</button></div><button class=plain onclick="practice()">Solo practice</button><br><small>2–8 players · 5 rounds</small></section>')
+show('<div class=fan>'+[6,'?',6].map(n=>'<img alt="" src="'+img(face(n))+'">').join('')+'</div><h1>INK<b>OGNITO</b></h1><p>Everyone draws. One player is forging.</p><section><label for=nick>PLAYER NAME</label><input id=nick maxlength=14 placeholder="Your alias"><label id=modeLabel for=mode>HOST OR PRACTICE MODE</label><select id=mode><option value=numbers>Numbers</option><option value=doodles>Doodles · Easy edits</option></select><div class=row><button onclick="connect(true)">Create room</button></div><div class=row><input id=code aria-label="Room code" maxlength=6 placeholder="Room code"><button class=alt onclick="connect(false)">Join room</button></div><button class=plain onclick="practice()">Solo practice</button><br><small>2–8 players · 5 rounds</small></section>')
 if(valid(entry))$('code').value=entry
 const clean=s=>String(s||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'Guest'
 function player(name,c){return {name:clean(name),c,score:0}}
 function readMode(){mode=$('mode').value==='doodles'?'doodles':'numbers'}
-function practice(){readMode();solo=host=true;players=[player($('nick').value),player('Pip'),player('Dot'),player('Ace')];start()}
+function practice(){$('msg').textContent='';readMode();solo=host=true;players=[player($('nick').value),player('Pip'),player('Dot'),player('Ace')];start()}
 function fail(s){clearTimeout(timer);phase='end';show('<h2>'+s+'</h2><button onclick="location.reload()">Try again</button>')}
 function connect(h){
  room=h?Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):$('code').value.trim().toUpperCase()
  if(!valid(room))return $('msg').textContent='Enter a six-character room code.'
- host=h;readMode();let name=clean($('nick').value);show('<h2>Connecting…</h2>')
+ $('msg').textContent='';host=h;readMode();let name=clean($('nick').value);show('<h2>Connecting…</h2>')
  timer=setTimeout(()=>fail('Connection timed out. Check the code or network.'),18000)
  let script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';script.onerror=()=>fail('Online service unavailable')
  script.onload=()=>{
- let id='llg-ink-v2-'+room;peer=h?new Peer(id):new Peer()
+ let id='llg-ink-v3-'+room;peer=h?new Peer(id):new Peer()
  peer.on('error',e=>{if(!phase)fail('Could not connect. Check the room code.');else $('msg').textContent='Network error. Check connection.'})
  peer.on('open',()=>{
  if(h){clearTimeout(timer);players=[player(name)];lobby()}
@@ -90,81 +196,279 @@ function connect(h){
 }
 function broadcast(build){players.forEach((p,i)=>{let m={...build(p,i),i,mode,round,list:players.map(a=>[a.name,a.score])};if(!i)receive(m);else if(p.c?.open)p.c.send(m)})}
 function lobby(){phase='lobby';broadcast(()=>({type:phase}))}
-function start(){if(!host||players.length<2)return;round=0;players.forEach(p=>p.score=0);deal()}
+const shuffle=a=>{
+ for(let i=a.length-1;i;i--){let j=pick(i+1);[a[i],a[j]]=[a[j],a[i]]}
+ return a
+}
+let rounds=[],practiceTurns=[],previous=-1,localCard
+function start(){
+ if(!host||players.length<2)return
+ round=0;previous=-1
+ players.forEach(p=>{p.score=0;p.turns=0})
+ // Five distinct pairs so the first reveal never gives away a later starting card.
+ rounds=shuffle((mode==='numbers'?numerals:drawings).map((_,i)=>i).filter(n=>n<twin(n))).map(n=>pick(2)?n:twin(n))
+ practiceTurns=shuffle([true,true,false,false,false])
+ deal()
+}
 function later(fn,s){clearTimeout(timer);timer=setTimeout(fn,s*1000)}
 function deal(){
- phase='draw';round++;let easy=mode==='doodles'
- target=easy?pick(art.length):1+pick(9)
- if(target===last)target=easy?(target+2)%art.length:target%9+1
- last=target;fake=solo?(round%2?0:1+pick(3)):pick(players.length)
- players.forEach((p,i)=>{p.vote=null;p.done=false;p.n=i===fake?(easy?(target^1):(target+1+pick(9))%10):target;p.pic=img(face(p.n))})
- broadcast((p,i)=>({type:phase,n:p.n,target,seconds:35}))
- later(voting,35)
+ if(!host||round>=5)return
+ phase='draw';round++;target=rounds.pop()
+ // Bias toward less frequent forgers without making the order fixed.
+ const tickets=players.flatMap((p,i)=>Array(Math.max(1,Math.round(12/(1+2*p.turns)/(previous===i?3:1)))).fill(i))
+ fake=solo?(practiceTurns.pop()?0:1+pick(players.length-1)):tickets[pick(tickets.length)]
+ players[fake].turns++;previous=fake
+ players.forEach((p,i)=>{
+  p.vote=null;p.confirmed=false;p.done=false;p.n=i===fake?twin(target):target
+  p.hole=i===fake?null:gap(target)
+  p.pic=img(face(p.n,false,p.hole))
+ })
+ broadcast(p=>({type:phase,n:p.n,hole:p.hole,target,seconds:40}))
+ later(voting,40)
 }
+// House cards and practice players use the same brush, imperfect joins and varying pressure.
 function bot(forged){
- if(mode==='doodles'){
- let c=face(target),g=c.getContext('2d')
- if(forged){g.strokeStyle=ink;g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(107,181);g.lineTo(125,192);g.stroke()}
- return img(c)
+ const c=sheet(),g=c.getContext('2d'),h=gap(target),r=2+Math.random()*4
+ const old=shapes(twin(target)),goal=shapes(target)
+ goal.forEach((d,i)=>{
+  const pts=points(d),w=width()+jitter(1.1)
+  if(forged&&!old.includes(d)){
+   stroke(g,vary(pts,r+1),w+jitter(1.4))
+  }else if(!forged&&h.i===i){
+   const base=vary(pts,2.3)
+   stroke(g,base.slice(0,h.start),w)
+   stroke(g,base.slice(h.end),w)
+   stroke(g,vary(pts.slice(Math.max(0,h.start-2),h.end+2),r),w+jitter(1.6))
+  }else stroke(g,vary(pts,1.5+Math.random()*1.8),w)
+ })
+ if(forged&&Math.random()<.5){
+  const removed=old.filter(d=>!goal.includes(d))
+  if(removed.length){
+   const pts=points(removed[pick(removed.length)])
+   const i=pick(pts.length)
+   stroke(g,pts.slice(i,i+1+pick(4)),width()*.75)
+  }
  }
- let c=face(target),g=c.getContext('2d');g.fillStyle=ink;g.beginPath();g.arc(70+pick(100),118+pick(85),2+pick(5),0,7);g.fill()
- if(forged){g.fillStyle=paper;g.fillRect(43,154,158,6);g.fillStyle=ink;g.fillRect(153,150,12,16)}
- return img(c)
+ return c
+}
+// Compare low-resolution ink coverage for practice votes. No access to the answer.
+function mask(c){
+ const t=document.createElement('canvas');t.width=30;t.height=32
+ const g=t.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,15,48,210,224,0,0,30,32)
+ const rgba=g.getImageData(0,0,30,32).data
+ return Array.from({length:960},(_,i)=>(255-rgba[4*i])/232)
+}
+function practiceVotes(){
+ const ref=mask(face(target,true))
+ const diffs=deck.map(card=>{
+  const a=mask(card.canvas)
+  return a.reduce((sum,v,i)=>sum+Math.abs(v-ref[i]),0)
+ })
+ players.forEach((p,i)=>{
+  if(i===0||i===fake)return
+  let best=-1
+  deck.forEach((card,j)=>{
+   if(card.owner===i)return
+   const suspicion=diffs[j]*(1+jitter(.34))+Math.random()*45
+   if(suspicion>best){best=suspicion;p.vote=j}
+  })
+ })
+ if(fake!==0){
+  const choices=deck.map((d,i)=>d.owner!==fake?i:-1).filter(i=>i>=0)
+  players[fake].vote=choices[pick(choices.length)]
+ }
 }
 function voting(){
- phase='vote';deck=players.map((p,i)=>({owner:i,pic:solo&&i?bot(i===fake):p.pic}))
- deck.push({owner:-1,pic:bot(false)},{owner:-1,pic:bot(false)})
- for(let i=deck.length-1;i;i--){let j=pick(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
- if(solo)players.forEach((p,i)=>{if(i&&i!==fake){let options=deck.filter(d=>d.owner!==i);p.vote=deck.indexOf(Math.random()<.45?deck.find(d=>d.owner===fake):options[pick(options.length)])}})
- broadcast((p,i)=>({type:phase,pics:deck.map(d=>d.pic),own:deck.findIndex(d=>d.owner===i),watch:i===fake,target,seconds:solo&&fake===0?4:22}))
- later(reveal,solo&&fake===0?4:22)
+ if(phase!=='draw')return
+ phase='vote'
+ deck=players.map((p,i)=>({owner:i,canvas:solo?(i?bot(i===fake):localCard):null,pic:p.pic}))
+ const extra=players.length>=6?1:2
+ for(let i=0;i<extra;i++)deck.push({owner:-1,canvas:bot(false)})
+ shuffle(deck)
+ if(solo)practiceVotes()
+ for(const d of deck){if(d.canvas)d.pic=img(d.canvas);delete d.canvas}
+ broadcast((p,i)=>({type:phase,pics:deck.map(d=>d.pic),own:deck.findIndex(d=>d.owner===i),watch:i===fake,target,seconds:25}))
+ later(reveal,25)
 }
 function reveal(){
- phase='result';let counts=deck.map(()=>0)
- players.forEach((p,i)=>{if(i===fake)return;let o=deck[p.vote]?.owner;if(o===fake)p.score+=2;else{players[fake].score++;if(o>=0)players[o].score++}if(p.vote!==null)counts[p.vote]++})
- broadcast(()=>({type:phase,counts,fake,original:players[fake].n,target,owners:deck.map(d=>d.owner),pics:deck.map(d=>d.pic)}))
+ if(phase!=='vote')return
+ phase='result'
+ const counts=deck.map(()=>0),duel=players.length===2
+ const hit=p=>deck[p.vote]?.owner===fake
+ const prediction=players[fake].vote
+ for(let [i,p] of players.entries())if(i!==fake&&p.vote!==null)counts[p.vote]++
+ const caught=players.filter((p,i)=>i!==fake&&hit(p)).length
+ const fooled=players.length-1-caught
+ const tracked=deck[prediction]?.owner===1-fake
+ const gains=players.map((p,i)=>{
+  let value=0
+  if(duel){
+   value=i===fake?Number(!!fooled)+2*Number(tracked):Number(!tracked)+2*Number(hit(p))
+  }else if(i===fake){
+   value=Math.round(3*fooled/(players.length-1))+Number(!!counts[prediction])
+  }else value=2*Number(hit(p))+Number(counts[deck.findIndex(d=>d.owner===i)]>0)
+  p.score+=value
+  return value
+ })
+ broadcast(p=>({type:phase,counts,fake,original:players[fake].n,target,owners:deck.map(d=>d.owner),pics:deck.map(d=>d.pic),vote:p.vote,gains,caught,prediction}))
 }
 function action(p,m){
  if(m?.round!==round)return
- if(phase==='draw'&&!p.done&&typeof m.pic==='string'&&m.pic.length<110000&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(m.pic)){
- p.pic=m.pic;p.done=m.done===true;if(players.every((a,i)=>a.done||solo&&i))voting()
- }else if(phase==='vote'&&players[fake]!==p&&p.vote===null&&Number.isInteger(m.vote)&&deck[m.vote]&&deck[m.vote].owner!==players.indexOf(p)){
- p.vote=m.vote;if(players.every((a,i)=>i===fake||a.vote!==null))reveal()
+ if(phase==='draw'&&!p.done&&typeof m.pic==='string'&&m.pic.length<250000&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(m.pic)){
+  p.pic=m.pic;p.done=m.done===true
+  if(players.every((a,i)=>a.done||solo&&i))voting()
+ }else if(phase==='vote'&&!p.confirmed&&Number.isInteger(m.vote)&&deck[m.vote]&&deck[m.vote].owner!==players.indexOf(p)){
+  p.vote=m.vote;p.confirmed=m.confirm===true
+  if(players.every((a,i)=>a.confirmed||solo&&i))reveal()
  }
 }
 function send(m){m.round=view.round;if(host)action(players[0],m);else link.send(m)}
 function receive(m){
- mode=m.mode==='doodles'?'doodles':'numbers';view=m;me=m.i;locked=false;deadline=m.seconds?Date.now()+m.seconds*1000:0;$('clock').textContent=''
+ window.scrollTo(0,0);mode=m.mode==='doodles'?'doodles':'numbers';view=m;me=m.i;locked=false;deadline=m.seconds?Date.now()+m.seconds*1000:0;$('clock').textContent=m.seconds?m.seconds+'s':'';$('clock').className=''
  if(!host)phase=m.type
  $('scores').innerHTML=m.list.map(([n,s],i)=>'<span>'+n+(i===me?' (you)':'')+' · '+s+'</span>').join('')
  if(m.type==='stop')return fail('A player left the match')
  if(m.type==='lobby')return show('<h2>Room '+room+'</h2><button onclick="invite(this)">Copy invite link</button><p>Mode · <b>'+modeName()+'</b><br>Keep the host tab open. Friends can join with the code or link.</p>'+(host&&m.list.length>1?'<button class=alt onclick="start()">Start match</button>':'Waiting for '+(host?'friends':'the host')+'…'))
- let top='<p>ROUND '+m.round+' / 5 &nbsp; · &nbsp; TARGET <b>'+titleOf(m.target)+'</b></p>'
+ let top='<p class=round>ROUND '+m.round+' / 5 &nbsp; · &nbsp; TARGET <b>'+titleOf(m.target)+'</b></p>'
  if(m.type==='draw')return draw(m,top)
- let result=m.type==='result',best=Math.max(...m.list.map(a=>a[1]))
- let title=result?m.list[m.fake][0]+' started with '+titleOf(m.original):m.watch?'You’re the forger. Stay cool.':'Tap the fake to vote'
- show(top+'<h2>'+title+'</h2><div class=grid>'+m.pics.map((src,j)=>{
- let o=m.owners?.[j];return '<button class="card '+(result&&o===m.fake?'selected':'')+'" '+(result||m.watch||j===m.own?'disabled':'onclick="choose('+j+',this)"')+'><img alt="Card '+(j+1)+'" src="'+src+'">'+(result?(m.list[o]?.[0]||'House')+' · '+m.counts[j]+(o===m.fake?' ★':''):j===m.own?'Yours':String.fromCharCode(65+j))+'</button>'}).join('')+'</div><p id=note></p>'+(result?'<p>★ Fake card · Numbers under cards show votes</p>'+(m.round===5?'<h2>Winner · '+m.list.filter(a=>a[1]===best).map(a=>a[0]).join(' & ')+'</h2>':'')+(host?(m.round===5?'<button onclick="start()">Rematch</button>':'<button onclick="deal()">Next round</button>'):'Waiting for host…'):''))
+ renderTable(m,top)
 }
-function choose(j,b){if(locked)return;locked=true;b.classList.add('selected');$('note').textContent='Vote locked';send({vote:j})}
+let choice=-1
+const letter=i=>String.fromCharCode(65+i)
+function renderTable(m,top){
+ const result=m.type==='result',duel=m.list.length===2
+ const best=Math.max(...m.list.map(a=>a[1]))
+ const forgery=m.owners?.indexOf(m.fake)
+ choice=-1
+ let title=m.watch?(duel?'Find the other player':'Predict a bad guess'):'Which card is forged?'
+ let hint=m.watch?(duel?'Find the human repair among the house cards.':'Pick a decoy you think will get a vote for the fake.'):'Look for the card that started as a different '+(mode==='numbers'?'number.':'doodle.')
+ if(result){
+  title=letter(forgery)+' was forged by '+m.list[m.fake][0]
+  const who=m.vote===null?'No pick':(m.fake===me?'You predicted ':'You picked ')+letter(m.vote)
+  hint=who+' &nbsp; · &nbsp; <b>+'+m.gains[me]+' pts</b>'
+  if(duel)hint+='<br>'+(m.caught?'Forgery caught':'Forgery escaped')+' · '+(m.owners[m.prediction]===1-m.fake?'Repair found':'Repair hidden')
+  else hint+='<br>'+m.caught+' of '+(m.list.length-1)+' caught it'+(m.prediction!==null?' · Forger predicted '+letter(m.prediction)+(m.counts[m.prediction]?' ✓':''):'')
+  $('scores').innerHTML=m.list.map(([n,s],i)=>'<span>'+n+(i===me?' (you)':'')+' · '+s+' <b>(+'+m.gains[i]+')</b></span>').join('')
+ }
+ const tiles=m.pics.map((src,j)=>{
+  let owner=m.owners?.[j],mine=j===m.own
+  let text=result?(m.list[owner]?.[0]||'House'):(mine?'You':'')
+  let sub=result?(j===forgery?'FAKE':duel?(j===m.prediction?'Tracked':''):m.counts[j]+' vote'+(m.counts[j]===1?'':'s')):''
+  return '<button class="card '+(result&&j===forgery?'selected':mine?'mine':'')+'" '+(result||mine?'disabled':'aria-pressed="false" onclick="choose('+j+',this)"')+'><img draggable=false alt="Card '+letter(j)+'" src="'+src+'"><strong>'+letter(j)+'</strong> '+text+(sub?'<small>'+sub+'</small>':'')+'</button>'
+ }).join('')
+ let bottom='<div class=ballot><button disabled id=submitVote onclick="confirmVote()">Select a card</button><small id=note>Change your pick until you lock it or time runs out.</small></div>'
+ if(result){
+  const winners=m.list.filter(a=>a[1]===best)
+  bottom='<div class=compare><div>START<img alt="Original" src="'+img(face(m.original,true))+'"></div>→<div>FORGED<img alt="Submitted" src="'+m.pics[forgery]+'"></div><div>TARGET<img alt="Target" src="'+img(face(m.target,true))+'"></div></div>'+
+   (m.round===5?'<h2>'+(winners.length>1?'Tie · ':'Winner · ')+winners.map(a=>a[0]).join(' & ')+' · '+best+' pts</h2>':'')+
+   (host?(m.round===5?'<button onclick="start()">Rematch</button>':'<button onclick="deal()">Next round →</button>'):'Waiting for host…')
+ }
+ show(top+'<h2>'+title+'</h2><p class=hint>'+hint+'</p><div class="grid '+(m.pics.length===4?'four':'')+'">'+tiles+'</div>'+bottom)
+}
+function choose(j,b){
+ if(locked||view.type!=='vote')return
+ choice=j
+ for(let card of document.querySelectorAll('.card:enabled')){
+  card.classList.toggle('selected',card===b);card.setAttribute('aria-pressed',String(card===b))
+ }
+ $('submitVote').disabled=false
+ $('submitVote').textContent=(view.watch?'Lock prediction · ':'Lock vote · ')+letter(j)
+ send({vote:j})
+}
+function confirmVote(){
+ if(locked||choice<0||view.type!=='vote')return
+ locked=true
+ $('submitVote').disabled=true
+ $('submitVote').textContent='Locked · '+letter(choice)
+ $('note').textContent='Waiting for the other players…'
+ send({vote:choice,confirm:true})
+}
 async function invite(b){let url=location.href.split('#')[0]+'#'+room;try{await navigator.clipboard.writeText(url);b.textContent='Copied!'}catch{prompt('Invite link',url)}}
-setInterval(()=>{if(deadline)$('clock').textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000))+'s'},200)
+setInterval(()=>{if(deadline){
+ const left=Math.max(0,Math.ceil((deadline-Date.now())/1000))
+ $('clock').textContent=left+'s';$('clock').className=left<=8?'urgent':''
+}},200)
 function draw(m,top){
- show(top+'<h2>'+(m.n===m.target?'Genuine · Add decoy marks':'Forger · Match the target')+'</h2><div class=pair><div>TARGET<img draggable=false alt="Target card" src="'+img(face(m.target,true))+'"></div><div id=pad>YOUR CARD</div></div><div class=row><button id=pen class=active>Ink</button><button id=rub>Erase</button><button id=undo>Undo</button></div><input aria-label="Brush size" style="max-width:240px" type=range min=3 max=52 value=23 id=size><div class=row><button class=alt id=lock>Lock card</button></div>')
- if(mode==='doodles')$('size').value=9
- let c=face(m.n),g=c.getContext('2d'),history=[],down=false,color=ink
- $('pad').append(c)
- function tool(v){color=v;if(mode==='doodles')$('size').value=v===paper?23:9;$('pen').className=v===ink?'active':'';$('rub').className=v===paper?'active':''}
+ const real=m.n===m.target
+ let role=real?'Repair the missing ink':'Forge the target'
+ let task=real?'Fill the gap. Leave a convincing little flaw.':'Erase the differences and draw over the guide.'
+ if(real&&m.list.length===2)task='Fill the gap and blend in with the house cards.'
+ show(top+'<h2>'+role+'</h2><p class=hint>'+task+'</p><div class=pair><div>TARGET<img draggable=false alt="Target card" src="'+img(face(m.target,true))+'"></div><div id=pad>YOUR CARD<div id=layers></div></div></div>'+
+ '<div class="row tools"><button id=pen class=active>Ink</button><button id=rub>Erase</button><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button></div>'+
+ '<div class="row settings"><button id=ghost class=alt aria-pressed=true>Guide on</button><input aria-label="Brush size" type=range min=3 max=48 value='+width()+' id=size><output id=weight>'+width()+'</output></div>'+
+ '<div class=row><button class=alt id=lock disabled>Draw to unlock</button></div>')
+ const c=face(m.n,false,m.hole),g=c.getContext('2d'),overlay=guide(m.target)
+ localCard=c
+ overlay.id='overlay'
+ $('layers').append(c,overlay)
+ const guides=shapes(m.target).flatMap(points)
+ const history=[],future=[],sizes={[ink]:width(),[paper]:mode==='numbers'?34:24}
+ let pointer=null,color=ink,trail=[],preview=false,changes=0
+ function refresh(){
+  $('undo').disabled=locked||!history.length
+  $('redo').disabled=locked||!future.length
+  $('lock').disabled=locked||!changes
+  $('lock').textContent=locked?'Locked · Waiting…':changes?'Lock card':'Draw to unlock'
+ }
+ function tool(v){
+  color=v;$('size').value=sizes[v];$('weight').textContent=sizes[v]
+  $('pen').className=v===ink?'active':'';$('rub').className=v===paper?'active':''
+ }
+ $('size').oninput=e=>{sizes[color]=+e.target.value;$('weight').textContent=e.target.value}
  $('pen').onclick=()=>tool(ink);$('rub').onclick=()=>tool(paper)
+ $('ghost').onclick=e=>{
+  preview=!preview;overlay.style.visibility=preview?'hidden':'visible'
+  e.target.className=preview?'':'alt';e.target.textContent=preview?'Guide off':'Guide on'
+  e.target.setAttribute('aria-pressed',String(!preview))
+ }
  function sync(done=false){if(view===m)send({pic:img(c),done})}
- $('undo').onclick=()=>{if(!locked&&history.length){g.putImageData(history.pop(),0,0);sync()}}
- $('lock').onclick=e=>{if(locked)return;locked=true;e.target.textContent='Locked · Waiting…';sync(true)}
- g.lineCap='round';g.lineJoin='round';g.beginPath();g.rect(17,50,206,220);g.clip()
- function mark(e,first){let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*240/r.width,y=(e.clientY-r.top)*320/r.height
- if(first){g.beginPath();g.moveTo(x,y);g.strokeStyle=color;g.lineWidth=+$('size').value}g.lineTo(x+.01,y);g.stroke()}
- c.onpointerdown=e=>{if(locked||down)return;c.setPointerCapture(e.pointerId);down=true;history.push(g.getImageData(0,0,240,320));if(history.length>24)history.shift();mark(e,true)}
- c.onpointermove=e=>{if(down&&!locked)mark(e,false)}
- c.onlostpointercapture=()=>{down=false;if(!locked)sync()}
+ const snapshot=()=>g.getImageData(0,0,240,320)
+ function rewind(from,to,delta){
+  if(locked||pointer!==null||!from.length)return
+  to.push(snapshot());g.putImageData(from.pop(),0,0);changes+=delta;refresh();sync()
+ }
+ $('undo').onclick=()=>rewind(history,future,-1)
+ $('redo').onclick=()=>rewind(future,history,1)
+ $('lock').onclick=()=>{
+  if(locked||pointer!==null||!changes)return
+  locked=true;overlay.style.visibility='hidden';$('ghost').disabled=true;$('ghost').textContent='Guide off'
+  refresh();sync(true)
+ }
+ g.beginPath();g.rect(17,50,206,220);g.clip()
+ function mark(e){
+  let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*240/r.width,y=(e.clientY-r.top)*320/r.height
+  // Only steady nearby ink. The eraser and guide-off strokes stay freehand.
+  if(!preview&&color===ink){
+   const reach=width()*.55+8
+   let best=reach*reach,near
+   for(const pt of guides){
+    const dist=(pt[0]-x)**2+(pt[1]-y)**2
+    if(dist<best){best=dist;near=pt}
+   }
+   if(near){
+    const pull=.52*(1-best/(reach*reach))
+    x+=(near[0]-x)*pull;y+=(near[1]-y)*pull
+   }
+  }
+  let prev=trail.at(-1)
+  if(prev&&Math.hypot(x-prev[0],y-prev[1])<1.25)return
+  trail.push([x,y])
+  g.putImageData(history.at(-1),0,0)
+  stroke(g,trail,sizes[color],color)
+ }
+ c.onpointerdown=e=>{
+  if(locked||pointer!==null||e.button!==0)return
+  pointer=e.pointerId;c.setPointerCapture(pointer);trail=[]
+  history.push(snapshot());if(history.length>24)history.shift()
+  future.length=0;mark(e)
+ }
+ c.onpointermove=e=>{if(pointer===e.pointerId&&!locked)mark(e)}
+ function finish(e){
+  if(pointer!==e.pointerId||view!==m)return
+  pointer=null;changes++;refresh();sync()
+ }
+ c.onpointerup=e=>{if(e.pointerId===pointer){mark(e);finish(e)}}
+ c.onpointercancel=c.onlostpointercapture=finish
  sync()
 }
 </script></html>
