@@ -44,13 +44,15 @@ button:disabled:not(.card){opacity:.62;box-shadow:none}
 </style>
 <main><header>◆ LIME LIZARD GAMES <div id=clock></div><button class=plain onclick="location.href=location.pathname">Home</button></header><div id=app></div><div id=msg role=status></div><footer id=scores></footer>
 <details><summary>How to play</summary>
-<p><b>Draw · 40 seconds</b><br>One forger starts with a different card. Everyone else has a gap to repair. Trace the pale blue guide for a little help steadying your strokes. Switch it off for freehand drawing. Only your ink goes to the table.</p>
-<p><b>Vote · 25 seconds</b><br>Spot the forgery among the repairs and house cards. Tap to change your pick, then lock it. At the buzzer your latest pick counts.</p>
-<p><b>3–8 players and practice</b><br>Earn 2 points for finding the fake and 1 if your repair draws any votes. The forger earns up to 3 points based on the fraction fooled, rounded to the nearest point, plus 1 for predicting a decoy that gets a vote.</p>
-<p><b>Two-player duel</b><br>Both hunt for the other player’s card among two house cards. Score 2 for finding them and 1 for staying hidden. Most points after five rounds wins.</p></details></main>
+<p><b>Trace · Everyone draws</b><br>Copy the whole design on a blank card. The forger’s tracing guide has a missing section to fill by eye. Everyone sees the complete reference. Find the freehand drawing.</p>
+<p><b>Trace duel · 2 players</b><br>Draw twice, once with each guide. You get 30 seconds per card. Pick which of your opponent’s two drawings had the incomplete guide. Earn 2 points for spotting it and 1 for fooling them.</p>
+<p><b>Paint over · 40 seconds</b><br>One forger starts with a different card. Everyone else has a gap to repair. Trace the pale blue guide for a little help steadying your strokes. Switch it off for freehand drawing. Only your ink goes to the table.</p>
+<p><b>Vote · 25 seconds</b><br>Find the forgery among the other drawings. Trace duels get 20 seconds. Tap to change your pick, then lock it. At the buzzer your latest pick counts.</p>
+<p><b>3–8 players and practice</b><br>Earn 2 points for finding the fake and 1 if your genuine card draws any votes. The forger earns up to 3 points based on the fraction fooled, rounded to the nearest point, plus 1 for predicting a decoy that gets a vote.</p>
+<p><b>Paint over duel</b><br>Both hunt for the other player’s card among two house cards. Score 2 for finding them and 1 for staying hidden. Most points after five rounds wins.</p></details></main>
 <script>
 const $=id=>document.getElementById(id), show=h=>$('app').innerHTML=h, pick=n=>Math.floor(Math.random()*n), ink='#172832',paper='#fff8df'
-let mode='numbers'
+let tracing=true,mode='numbers'
 // Every pair shares most of its strokes. Guests see only their own starting card.
 const art=['Smile','Frown','Wink','Sleepy','Surprise','Grin','Cat','Bear','Apple','Cherry','Sunny','Cloudy']
 const titleOf=n=>mode==='doodles'?art[n]:String(n)
@@ -164,38 +166,171 @@ function guide(n){
 }
 const img=c=>c.toDataURL(),entry=location.hash.slice(1).toUpperCase(),valid=s=>/^[A-Z0-9]{6}$/.test(s)
 let peer,link,host=false,solo=false,room,players=[],round=0,phase,deadline,timer,target,fake,deck,me,view,locked=false
-show('<div class=fan>'+[6,'?',6].map(n=>'<img alt="" src="'+img(face(n))+'">').join('')+'</div><h1>INK<b>OGNITO</b></h1><p>Everyone draws. One player is forging.</p><section><label for=nick>PLAYER NAME</label><input id=nick maxlength=14 placeholder="Your alias"><label id=modeLabel for=mode>HOST OR PRACTICE MODE</label><select id=mode><option value=numbers>Numbers</option><option value=doodles>Doodles · Easy edits</option></select><div class=row><button onclick="connect(true)">Create room</button></div><div class=row><input id=code aria-label="Room code" maxlength=6 placeholder="Room code"><button class=alt onclick="connect(false)">Join room</button></div><button class=plain onclick="practice()">Solo practice</button><br><small>2–8 players · 5 rounds</small></section>')
+show('<div class=fan>'+[6,'?',6].map(n=>'<img alt="" src="'+img(face(n))+'">').join('')+'</div><h1>INK<b>OGNITO</b></h1><p>Same picture. Different clues.</p><section><label for=nick>PLAYER NAME</label><input id=nick maxlength=14 placeholder="Your alias"><label id=modeLabel for=mode>HOST OR PRACTICE MODE</label><select id=mode><option value=numbers>Numbers</option><option value=doodles>Doodles</option></select><label for=rules>HOW TO DRAW</label><select id=rules><option value=trace>Trace · Everyone draws</option><option value=repair>Paint over · Classic</option></select><div class=row><button onclick="connect(true)">Create room</button></div><div class=row><input id=code aria-label="Room code" maxlength=6 placeholder="Room code"><button class=alt onclick="connect(false)">Join room</button></div><button class=plain onclick="practice()">Solo practice</button><br><small>2–8 players · 5 rounds</small></section>')
 if(valid(entry))$('code').value=entry
 const clean=s=>String(s||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'Guest'
 function player(name,c){return {name:clean(name),c,score:0}}
-function readMode(){mode=$('mode').value==='doodles'?'doodles':'numbers'}
+function readMode(){tracing=$('rules').value==='trace';mode=$('mode').value==='doodles'?'doodles':'numbers'}
 function practice(){$('msg').textContent='';readMode();solo=host=true;players=[player($('nick').value),player('Pip'),player('Dot'),player('Ace')];start()}
 function fail(s){clearTimeout(timer);phase='end';show('<h2>'+s+'</h2><button onclick="location.reload()">Try again</button>')}
-function connect(h){
- room=h?Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):$('code').value.trim().toUpperCase()
- if(!valid(room))return $('msg').textContent='Enter a six-character room code.'
- $('msg').textContent='';host=h;readMode();let name=clean($('nick').value);show('<h2>Connecting…</h2>')
- timer=setTimeout(()=>fail('Connection timed out. Check the code or network.'),18000)
- let script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';script.onerror=()=>fail('Online service unavailable')
- script.onload=()=>{
- let id='llg-ink-v3-'+room;peer=h?new Peer(id):new Peer()
- peer.on('error',e=>{if(!phase)fail('Could not connect. Check the room code.');else $('msg').textContent='Network error. Check connection.'})
- peer.on('open',()=>{
- if(h){clearTimeout(timer);players=[player(name)];lobby()}
- else{link=peer.connect(id,{reliable:true});link.on('open',()=>link.send({name}));link.on('data',m=>{clearTimeout(timer);receive(m)});link.on('close',()=>fail('Room closed or unavailable'))}
- })
- if(h)peer.on('connection',c=>{
+// On a shared browser, use one private channel per tab instead of negotiating WebRTC.
+function tabLink(key){
+ const channel=new BroadcastChannel(key),events={}
+ const c={
+  open:true,
+  on(type,fn){events[type]=fn},
+  send(data){if(c.open)channel.postMessage(data)},
+  close(){
+   if(!c.open)return
+   channel.postMessage(null);disconnect()
+  }
+ }
+ function disconnect(){
+  if(!c.open)return
+  c.open=false;channel.close();window.removeEventListener('pagehide',c.close);events.close?.()
+ }
+ channel.onmessage=e=>e.data===null?disconnect():events.data?.(e.data)
+ window.addEventListener('pagehide',c.close)
+ return c
+}
+function nearbyHost(){
+ if(!window.BroadcastChannel)return
+ const key='ink-v4-local-'+room,channel=new BroadcastChannel(key)
+ channel.onmessage=({data})=>{
+  if(typeof data?.probe==='string')channel.postMessage({found:data.probe})
+  if(typeof data?.join==='string'){const c=tabLink(key+'-'+data.join);accept(c);c.send({ready:true})}
+ }
+ window.addEventListener('pagehide',()=>channel.close(),{once:true})
+}
+function probeTabs(name){
+ if(!window.BroadcastChannel)return openOnline(false,name)
+ const key='ink-v4-local-'+room,channel=new BroadcastChannel(key)
+ const token=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+ let pending=true
+ const fallback=setTimeout(()=>{
+  pending=false;channel.close();openOnline(false,name)
+ },400)
+ channel.onmessage=({data})=>{
+  if(!pending||data?.found!==token)return
+  pending=false;clearTimeout(fallback)
+  link=tabLink(key+'-'+token)
+  link.on('close',()=>fail('Room closed or unavailable'))
+  link.on('data',m=>{
+   if(m?.ready){link.send({name});return}
+   clearTimeout(timer);receive(m)
+  })
+  channel.postMessage({join:token});channel.close()
+ }
+ channel.postMessage({probe:token})
+}
+function accept(c){
  let p
  c.on('data',m=>{
  if(!p){if(phase!=='lobby'||players.length>=8)return c.close()
  p=player(m?.name,c);if(players.some(a=>a.name===p.name))p.name+=' '+(players.length+1)
  players.push(p);lobby()}else action(p,m)})
  c.on('close',()=>{if(!p)return;if(phase==='lobby'){players=players.filter(a=>a!==p);lobby()}else if(phase!=='end'){broadcast(()=>({type:'stop'}));fail('A player left. Create a fresh room.')}})
+}
+function connect(h){
+ room=h?Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):$('code').value.trim().toUpperCase()
+ if(!valid(room))return $('msg').textContent='Enter a six-character room code.'
+ $('msg').textContent='';host=h;readMode();let name=clean($('nick').value);show('<h2>Connecting…</h2>')
+ timer=setTimeout(()=>fail('Connection timed out. Check the code or network.'),18000)
+ if(!h)return probeTabs(name)
+ openOnline(true,name)
+}
+function openOnline(h,name){
+ let script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';script.onerror=()=>fail('Online service unavailable')
+ script.onload=()=>{
+ let id='llg-ink-v4-'+room;peer=h?new Peer(id):new Peer()
+ peer.on('error',e=>{if(!phase)fail('Could not connect. Check the room code.');else $('msg').textContent='Network error. Check connection.'})
+ peer.on('open',()=>{
+ if(h){clearTimeout(timer);players=[player(name)];nearbyHost();lobby()}
+ else{link=peer.connect(id,{reliable:true});link.on('open',()=>link.send({name}));link.on('data',m=>{clearTimeout(timer);receive(m)});link.on('close',()=>fail('Room closed or unavailable'))}
  })
+ if(h)peer.on('connection',accept)
  };document.head.append(script)
 }
-function broadcast(build){players.forEach((p,i)=>{let m={...build(p,i),i,mode,round,list:players.map(a=>[a.name,a.score])};if(!i)receive(m);else if(p.c?.open)p.c.send(m)})}
+function broadcast(build){players.forEach((p,i)=>{let m={...build(p,i),i,mode,tracing,round,list:players.map(a=>[a.name,a.score])};if(!i)receive(m);else if(p.c?.open)p.c.send(m)})}
 function lobby(){phase='lobby';broadcast(()=>({type:phase}))}
+// Hide a contiguous portion of a guide, leaving the complete reference alongside.
+function blindSpot(n){
+ const lines=shapes(n).map(points)
+ const total=lines.reduce((s,p)=>s+p.length,0)
+ const amount=Math.ceil(total*.24)
+ return {start:pick(total-amount+1),amount}
+}
+function guideLines(n,blind){
+ let skip=blind?.start,remaining=blind?.amount
+ const output=[]
+ for(const d of shapes(n)){
+  const a=points(d)
+  if(!remaining||skip>=a.length){output.push(a);skip-=a.length;continue}
+  if(skip)output.push(a.slice(0,skip))
+  if(skip+remaining<a.length)output.push(a.slice(skip+remaining))
+  remaining=Math.max(0,remaining-a.length+skip);skip=0
+ }
+ return output
+}
+function stencil(n,blind,card=false){
+ const c=sheet(!card),g=c.getContext('2d')
+ for(const line of guideLines(n,blind))stroke(g,line,width(),card?'#74b4b1':'#27a6b8')
+ return c
+}
+// Simulate the same act of tracing for every seat. A missing section only
+// changes the uncertainty of the line there, never the type of mark.
+function traceBot(blind){
+ const c=sheet(),g=c.getContext('2d')
+ const drift=2.2+Math.random()*3.4,pace=3+pick(4)
+ let offset=0
+ for(const d of shapes(target)){
+  const path=points(d),drawn=[]
+  let x=jitter(drift),y=jitter(drift)
+  const overshoot=pick(3),stop=path.length-1-pick(Math.min(3,Math.floor(path.length/4)+1))
+  for(let i=0;i<=stop;){
+   const missing=blind&&i+offset>=blind.start&&i+offset<blind.start+blind.amount
+   const err=drift*(missing?1.65:1)
+   const [u,v]=path[i]
+   x=x*.42+jitter(err);y=y*.42+jitter(err)
+   drawn.push([u+x,v+y])
+   if(i===stop)break
+   i=Math.min(stop,i+pace+pick(3)-1)
+  }
+  if(overshoot&&drawn.length>1){
+   const [x1,y1]=drawn.at(-1),[x2,y2]=drawn.at(-2)
+   drawn.push([x1+(x1-x2)*overshoot*.16,y1+(y1-y2)*overshoot*.16])
+  }
+  stroke(g,drawn,width())
+  offset+=path.length
+ }
+ return c
+}
+let pass=0
+function drawPair(){
+ phase='draw'
+ players.forEach(p=>{p.done=false;p.pic=img(sheet())})
+ broadcast(p=>({type:phase,n:p.turn===pass?twin(target):target,blind:p.turn===pass?p.blind:null,target,pass,seconds:30,pair:true}))
+ later(voting,30)
+}
+function finishPair(){
+ players.forEach(p=>p.cards.push({pic:p.pic,partial:p.turn===pass}))
+ if(pass===0){pass=1;return drawPair()}
+ phase='vote'
+ players.forEach(p=>shuffle(p.cards))
+ broadcast((p,i)=>({type:phase,pair:true,pics:players[1-i].cards.map(c=>c.pic),watch:false,target,seconds:20}))
+ later(reveal,20)
+}
+function revealPair(){
+ const correct=players.map((p,i)=>!!players[1-i].cards[p.vote]?.partial)
+ const gains=players.map((p,i)=>2*Number(correct[i])+Number(!correct[1-i]))
+ players.forEach((p,i)=>p.score+=gains[i])
+ broadcast((p,i)=>{
+  const other=players[1-i]
+  return {type:phase,pair:true,gains,target,blind:other.blind,vote:p.vote,caught:correct[1-i],
+   fake:1-i,forgery:other.cards.findIndex(c=>c.partial),pics:other.cards.map(c=>c.pic)}
+ })
+}
+
 const shuffle=a=>{
  for(let i=a.length-1;i;i--){let j=pick(i+1);[a[i],a[j]]=[a[j],a[i]]}
  return a
@@ -214,16 +349,22 @@ function later(fn,s){clearTimeout(timer);timer=setTimeout(fn,s*1000)}
 function deal(){
  if(!host||round>=5)return
  phase='draw';round++;target=rounds.pop()
+ if(tracing&&players.length===2){
+  pass=0
+  players.forEach(p=>{p.vote=null;p.confirmed=false;p.cards=[];p.blind=blindSpot(target);p.turn=pick(2)})
+  return drawPair()
+ }
  // Bias toward less frequent forgers without making the order fixed.
  const tickets=players.flatMap((p,i)=>Array(Math.max(1,Math.round(12/(1+2*p.turns)/(previous===i?3:1)))).fill(i))
  fake=solo?(practiceTurns.pop()?0:1+pick(players.length-1)):tickets[pick(tickets.length)]
  players[fake].turns++;previous=fake
  players.forEach((p,i)=>{
   p.vote=null;p.confirmed=false;p.done=false;p.n=i===fake?twin(target):target
-  p.hole=i===fake?null:gap(target)
-  p.pic=img(face(p.n,false,p.hole))
+  p.blind=tracing&&i===fake?blindSpot(target):null
+  p.hole=tracing||i===fake?null:gap(target)
+  p.pic=img(tracing?sheet():face(p.n,false,p.hole))
  })
- broadcast(p=>({type:phase,n:p.n,hole:p.hole,target,seconds:40}))
+ broadcast(p=>({type:phase,n:p.n,hole:p.hole,blind:p.blind,target,seconds:40}))
  later(voting,40)
 }
 // House cards and practice players use the same brush, imperfect joins and varying pressure.
@@ -280,10 +421,11 @@ function practiceVotes(){
 }
 function voting(){
  if(phase!=='draw')return
+ if(tracing&&players.length===2)return finishPair()
  phase='vote'
- deck=players.map((p,i)=>({owner:i,canvas:solo?(i?bot(i===fake):localCard):null,pic:p.pic}))
- const extra=players.length>=6?1:2
- for(let i=0;i<extra;i++)deck.push({owner:-1,canvas:bot(false)})
+ deck=players.map((p,i)=>({owner:i,canvas:solo?(i?(tracing?traceBot(p.blind):bot(i===fake)):localCard):null,pic:p.pic}))
+ const extra=tracing?(solo?2:0):(players.length>=6?1:2)
+ for(let i=0;i<extra;i++)deck.push({owner:-1,canvas:tracing?traceBot(null):bot(false)})
  shuffle(deck)
  if(solo)practiceVotes()
  for(const d of deck){if(d.canvas)d.pic=img(d.canvas);delete d.canvas}
@@ -293,6 +435,7 @@ function voting(){
 function reveal(){
  if(phase!=='vote')return
  phase='result'
+ if(tracing&&players.length===2)return revealPair()
  const counts=deck.map(()=>0),duel=players.length===2
  const hit=p=>deck[p.vote]?.owner===fake
  const prediction=players[fake].vote
@@ -310,25 +453,25 @@ function reveal(){
   p.score+=value
   return value
  })
- broadcast(p=>({type:phase,counts,fake,original:players[fake].n,target,owners:deck.map(d=>d.owner),pics:deck.map(d=>d.pic),vote:p.vote,gains,caught,prediction}))
+ broadcast(p=>({type:phase,counts,fake,blind:players[fake].blind,original:players[fake].n,target,owners:deck.map(d=>d.owner),pics:deck.map(d=>d.pic),vote:p.vote,gains,caught,prediction}))
 }
 function action(p,m){
- if(m?.round!==round)return
+ if(m?.round!==round||m.pass!==view.pass)return
  if(phase==='draw'&&!p.done&&typeof m.pic==='string'&&m.pic.length<250000&&/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(m.pic)){
   p.pic=m.pic;p.done=m.done===true
   if(players.every((a,i)=>a.done||solo&&i))voting()
- }else if(phase==='vote'&&!p.confirmed&&Number.isInteger(m.vote)&&deck[m.vote]&&deck[m.vote].owner!==players.indexOf(p)){
+ }else if(phase==='vote'&&!p.confirmed&&Number.isInteger(m.vote)&&(tracing&&players.length===2?m.vote===0||m.vote===1:deck[m.vote]&&deck[m.vote].owner!==players.indexOf(p))){
   p.vote=m.vote;p.confirmed=m.confirm===true
   if(players.every((a,i)=>a.confirmed||solo&&i))reveal()
  }
 }
-function send(m){m.round=view.round;if(host)action(players[0],m);else link.send(m)}
+function send(m){m.round=view.round;m.pass=view.pass;if(host)action(players[0],m);else link.send(m)}
 function receive(m){
- window.scrollTo(0,0);mode=m.mode==='doodles'?'doodles':'numbers';view=m;me=m.i;locked=false;deadline=m.seconds?Date.now()+m.seconds*1000:0;$('clock').textContent=m.seconds?m.seconds+'s':'';$('clock').className=''
+ window.scrollTo(0,0);tracing=m.tracing;mode=m.mode==='doodles'?'doodles':'numbers';view=m;me=m.i;locked=false;deadline=m.seconds?Date.now()+m.seconds*1000:0;$('clock').textContent=m.seconds?m.seconds+'s':'';$('clock').className=''
  if(!host)phase=m.type
  $('scores').innerHTML=m.list.map(([n,s],i)=>'<span>'+n+(i===me?' (you)':'')+' · '+s+'</span>').join('')
  if(m.type==='stop')return fail('A player left the match')
- if(m.type==='lobby')return show('<h2>Room '+room+'</h2><button onclick="invite(this)">Copy invite link</button><p>Mode · <b>'+modeName()+'</b><br>Keep the host tab open. Friends can join with the code or link.</p>'+(host&&m.list.length>1?'<button class=alt onclick="start()">Start match</button>':'Waiting for '+(host?'friends':'the host')+'…'))
+ if(m.type==='lobby')return show('<h2>Room '+room+'</h2><button onclick="invite(this)">Copy invite link</button><p>Mode · <b>'+modeName()+' · '+(tracing?'Trace':'Paint over')+'</b><br>Keep the host tab open. Friends can join with the code or link.</p>'+(host&&m.list.length>1?'<button class=alt onclick="start()">Start match</button>':'Waiting for '+(host?'friends':'the host')+'…'))
  let top='<p class=round>ROUND '+m.round+' / 5 &nbsp; · &nbsp; TARGET <b>'+titleOf(m.target)+'</b></p>'
  if(m.type==='draw')return draw(m,top)
  renderTable(m,top)
@@ -338,32 +481,39 @@ const letter=i=>String.fromCharCode(65+i)
 function renderTable(m,top){
  const result=m.type==='result',duel=m.list.length===2
  const best=Math.max(...m.list.map(a=>a[1]))
- const forgery=m.owners?.indexOf(m.fake)
+ const forgery=m.pair?m.forgery:m.owners?.indexOf(m.fake)
  choice=-1
  let title=m.watch?(duel?'Find the other player':'Predict a bad guess'):'Which card is forged?'
  let hint=m.watch?(duel?'Find the human repair among the house cards.':'Pick a decoy you think will get a vote for the fake.'):'Look for the card that started as a different '+(mode==='numbers'?'number.':'doodle.')
+ if(tracing&&!m.watch){
+  title=m.pair?'Which copy had a gap?':'Who drew part by eye?'
+  hint=m.pair?'Both drawings are from '+m.list[1-me][0]+'. One had a partial guide.':'One player traced with part of the guide missing.'
+ }
  if(result){
   title=letter(forgery)+' was forged by '+m.list[m.fake][0]
   const who=m.vote===null?'No pick':(m.fake===me?'You predicted ':'You picked ')+letter(m.vote)
   hint=who+' &nbsp; · &nbsp; <b>+'+m.gains[me]+' pts</b>'
-  if(duel)hint+='<br>'+(m.caught?'Forgery caught':'Forgery escaped')+' · '+(m.owners[m.prediction]===1-m.fake?'Repair found':'Repair hidden')
+  if(m.pair){
+   title=letter(forgery)+' had the partial guide'
+   hint+='<br>'+(m.caught?'They spotted yours':'You fooled them')
+  }else if(duel)hint+='<br>'+(m.caught?'Forgery caught':'Forgery escaped')+' · '+(m.owners[m.prediction]===1-m.fake?'Repair found':'Repair hidden')
   else hint+='<br>'+m.caught+' of '+(m.list.length-1)+' caught it'+(m.prediction!==null?' · Forger predicted '+letter(m.prediction)+(m.counts[m.prediction]?' ✓':''):'')
   $('scores').innerHTML=m.list.map(([n,s],i)=>'<span>'+n+(i===me?' (you)':'')+' · '+s+' <b>(+'+m.gains[i]+')</b></span>').join('')
  }
  const tiles=m.pics.map((src,j)=>{
-  let owner=m.owners?.[j],mine=j===m.own
+  let owner=m.pair?1-me:m.owners?.[j],mine=j===m.own
   let text=result?(m.list[owner]?.[0]||'House'):(mine?'You':'')
-  let sub=result?(j===forgery?'FAKE':duel?(j===m.prediction?'Tracked':''):m.counts[j]+' vote'+(m.counts[j]===1?'':'s')):''
+  let sub=result?(j===forgery?'FAKE':m.pair?'FULL GUIDE':duel?(j===m.prediction?'Tracked':''):m.counts[j]+' vote'+(m.counts[j]===1?'':'s')):''
   return '<button class="card '+(result&&j===forgery?'selected':mine?'mine':'')+'" '+(result||mine?'disabled':'aria-pressed="false" onclick="choose('+j+',this)"')+'><img draggable=false alt="Card '+letter(j)+'" src="'+src+'"><strong>'+letter(j)+'</strong> '+text+(sub?'<small>'+sub+'</small>':'')+'</button>'
  }).join('')
  let bottom='<div class=ballot><button disabled id=submitVote onclick="confirmVote()">Select a card</button><small id=note>Change your pick until you lock it or time runs out.</small></div>'
  if(result){
   const winners=m.list.filter(a=>a[1]===best)
-  bottom='<div class=compare><div>START<img alt="Original" src="'+img(face(m.original,true))+'"></div>→<div>FORGED<img alt="Submitted" src="'+m.pics[forgery]+'"></div><div>TARGET<img alt="Target" src="'+img(face(m.target,true))+'"></div></div>'+
+  bottom='<div class=compare><div>'+(tracing?'GUIDE':'START')+'<img alt="Original" src="'+img(tracing?stencil(m.target,m.blind,true):face(m.original,true))+'"></div>→<div>FORGED<img alt="Submitted" src="'+m.pics[forgery]+'"></div><div>TARGET<img alt="Target" src="'+img(face(m.target,true))+'"></div></div>'+
    (m.round===5?'<h2>'+(winners.length>1?'Tie · ':'Winner · ')+winners.map(a=>a[0]).join(' & ')+' · '+best+' pts</h2>':'')+
    (host?(m.round===5?'<button onclick="start()">Rematch</button>':'<button onclick="deal()">Next round →</button>'):'Waiting for host…')
  }
- show(top+'<h2>'+title+'</h2><p class=hint>'+hint+'</p><div class="grid '+(m.pics.length===4?'four':'')+'">'+tiles+'</div>'+bottom)
+ show(top+'<h2>'+title+'</h2><p class=hint>'+hint+'</p><div class="grid '+(m.pics.length<=4?'four':'')+'">'+tiles+'</div>'+bottom)
 }
 function choose(j,b){
  if(locked||view.type!=='vote')return
@@ -393,15 +543,20 @@ function draw(m,top){
  let role=real?'Repair the missing ink':'Forge the target'
  let task=real?'Fill the gap. Leave a convincing little flaw.':'Erase the differences and draw over the guide.'
  if(real&&m.list.length===2)task='Fill the gap and blend in with the house cards.'
+ if(tracing){
+  if(m.pair)top=top.replace('TARGET','COPY '+(m.pass+1)+'/2 ·')
+  role=real?'Trace the full guide':'Forger · Fill the gap by eye'
+  task=real?'Trace every line in blue. Only your ink will show.':'Trace every line. Copy the missing part from the left card.'
+ }
  show(top+'<h2>'+role+'</h2><p class=hint>'+task+'</p><div class=pair><div>TARGET<img draggable=false alt="Target card" src="'+img(face(m.target,true))+'"></div><div id=pad>YOUR CARD<div id=layers></div></div></div>'+
  '<div class="row tools"><button id=pen class=active>Ink</button><button id=rub>Erase</button><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button></div>'+
  '<div class="row settings"><button id=ghost class=alt aria-pressed=true>Guide on</button><input aria-label="Brush size" type=range min=3 max=48 value='+width()+' id=size><output id=weight>'+width()+'</output></div>'+
  '<div class=row><button class=alt id=lock disabled>Draw to unlock</button></div>')
- const c=face(m.n,false,m.hole),g=c.getContext('2d'),overlay=guide(m.target)
+ const c=tracing?sheet():face(m.n,false,m.hole),g=c.getContext('2d'),overlay=stencil(m.target,m.blind)
  localCard=c
  overlay.id='overlay'
  $('layers').append(c,overlay)
- const guides=shapes(m.target).flatMap(points)
+ const guides=guideLines(m.target,m.blind).flat()
  const history=[],future=[],sizes={[ink]:width(),[paper]:mode==='numbers'?34:24}
  let pointer=null,color=ink,trail=[],preview=false,changes=0
  function refresh(){
